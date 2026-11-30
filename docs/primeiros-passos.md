@@ -1,27 +1,20 @@
-# Primeira versão: pipeline local
-
-Projeto independente com dados totalmente sintéticos.
+# Primeira versão: relatórios sintéticos e ETL local
 
 ## Executar
 
-```bash
+```powershell
 python -m venv .venv
-```
-
-No PowerShell, ative com `.\.venv\Scripts\Activate.ps1`.
-
-```bash
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python -m scripts.gerar_dados_sinteticos
+python -m scripts.gerar_dados_sinteticos --quantidade 10000 --semente 42
 python -m src.pipeline
 python -m pytest -q
 ```
 
-O gerador cria quatro CSVs em dados/brutos. O pipeline aceita CSV ou XLSX, priorizando CSV quando ambos existem, valida chaves e referências, remove duplicidades e grava snapshots tratados em dados/tratados.
+O gerador cria nove planilhas XLSX em dados/brutos, três tipos de relatório para cada uma das três filiais fictícias. Para testar rapidamente use --quantidade 100.
 
-## Próximas etapas
+Os romaneios têm granularidade de item de nota fiscal; o status tem granularidade de nota; as devoluções referenciam o item original. Os identificadores são fictícios e preservados como texto. Os relatórios incluem cabeçalhos na quinta linha, linhas vazias, valores decimais brasileiros e duplicatas exatas.
 
-- Carga incremental e BigQuery.
-- Indicadores SQL.
-- Configuração de ambiente e automação de testes.
-- Validações adicionais de domínio.
+O ETL local detecta cabeçalhos, normaliza nomes, remove duplicatas exatas, rejeita duplicatas conflitantes, valida referências e grava snapshots CSV em dados/tratados.
+
+Ainda não implementados: carga incremental, BigQuery, normalização completa de datas e colunas opcionais, indicadores SQL e CI.
