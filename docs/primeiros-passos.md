@@ -1,24 +1,40 @@
-# Relatórios sintéticos e ETL local
+# Relatórios sintéticos e ETL incremental
 
-## Executar (PowerShell)
+## Execução local (Git Bash no Windows)
 
-```powershell
+```bash
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+source .venv/Scripts/activate
 python -m pip install -r requirements.txt
 python -m scripts.gerar_dados_sinteticos --quantidade 10000 --semente 42
 python -m src.pipeline
-python -m pytest -q
+python -m pytest -v
 ```
 
-Use --quantidade 100 para uma execução rápida. São nove XLSX fictícios, três tipos de relatório por filial.
+Use --quantidade 100 para testar rapidamente. O gerador produz nove XLSX fictícios, três tipos de relatório por filial.
 
-## Fluxo
+## Processamento e carga
 
-Extração detecta cabeçalhos e preserva arquivo e linha de origem. Transformação padroniza colunas, datas ISO e brasileiras, horários e números. Validação remove duplicatas exatas, coloca conflitos e referências inexistentes em quarentena. Carga grava snapshots CSV em dados/tratados e dados/quarentena. Colunas opcionais ausentes são preenchidas com nulo; arquivos sem campos obrigatórios interrompem a execução para evitar perda silenciosa.
+Extração identifica cabeçalhos e preserva arquivo e linha de origem. Transformação padroniza colunas, datas ISO e brasileiras, horários e números. Validação descarta duplicatas exatas e coloca conflitos e referências inexistentes em quarentena. Colunas opcionais ausentes recebem nulo.
 
-Os caminhos podem ser configurados pelas variáveis ETL_ORIGEM, ETL_DESTINO e ETL_QUARENTENA do ambiente. Não há conexão externa nesta etapa.
+A carga incremental local usa as chaves compostas de cada tabela para inserir e atualizar registros. Registros ausentes no lote são preservados. O histórico local de romaneios também participa da validação referencial. A auditoria JSONL registra métricas por execução. Os CSVs de quarentena são sobrescritos a cada execução. A carga pressupõe execução sequencial e não é uma transação entre tabelas. A ordem de chegada dos lotes determina a versão dos registros; não há controle de atualização por data do evento.
 
-A quarentena contém motivo_rejeicao, _arquivo_origem e _linha_origem. Duplicatas exatas válidas são descartadas sem quarentena. A ausência de status para uma nota válida ainda não é rejeitada, pois a atualização de status pode chegar depois.
+Os caminhos podem ser configurados pelas variáveis ETL_ORIGEM, ETL_DESTINO e ETL_QUARENTENA. O arquivo .env.example serve de referência: não é carregado automaticamente.
 
-Pendências: carga incremental, BigQuery, indicadores SQL, CI e validações de reconciliação financeira.
+## BigQuery opcional
+
+Crie um projeto Google Cloud e um dataset exclusivo para demonstração, habilite a API BigQuery e conceda permissões de execução de jobs e edição dos dados somente nesse dataset. Consultas e armazenamento podem gerar custos.
+
+Instale o Google Cloud CLI e autentique-se com ADC:
+
+```bash
+python -m pip install -r requirements-bigquery.txt
+gcloud auth application-default login
+export BQ_PROJETO="seu-projeto-gcp"
+export BQ_DATASET="logistica_demo"
+python -m src.pipeline --bigquery
+```
+
+A carga cria tabelas de destino se necessário, carrega cada lote válido numa staging temporária e executa MERGE por chave. A staging é removida ao final. A carga local ocorre antes da carga remota; não há transação distribuída entre os destinos. Use apenas dados sintéticos e não publique credenciais.
+
+A integração remota ainda precisa de validação em um projeto GCP. Pendências: indicadores SQL, CI, reconciliação financeira, controle de versões por evento e evolução de schemas.
