@@ -3,8 +3,9 @@ from src.pipeline import executar
 
 def test_pipeline_local(tmp_path):
     origem, destino = tmp_path / "brutos", tmp_path / "tratados"
-    gerar_dados(origem, 25)
+    esperado = gerar_dados(origem, 100)
     tabelas = executar(origem, destino)
-    assert len(tabelas["notas"]) == 25
-    assert len(tabelas["romaneios"]) == 5
-    assert (destino / "notas.csv").exists()
+    for nome, linhas in esperado.items():
+        assert len(tabelas[nome]) == len(linhas)
+        assert (destino / f"{nome}.csv").exists()
+    assert len(tabelas["romaneios"]) > len(tabelas["status_notas"])
