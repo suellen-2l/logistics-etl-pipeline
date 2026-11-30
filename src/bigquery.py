@@ -1,5 +1,6 @@
 """Carga opcional no BigQuery com staging temporário e MERGE por chave."""
 import os
+import logging
 import re
 import uuid
 from src.schemas import CHAVES, VALORES, QUANTIDADES, DATAS, HORAS
@@ -9,7 +10,9 @@ def identificador(valor, padrao):
         raise ValueError("Identificador BigQuery inválido")
     return valor
 
-def carregar_bigquery(tabelas):
+def carregar_bigquery(tabelas, modo="sandbox"):
+    if modo not in ("sandbox", "merge"):
+        raise ValueError("Modo BigQuery inválido")
     from google.cloud import bigquery
     import pandas as pd
     projeto = identificador(os.getenv("BQ_PROJETO"), r"[a-z][a-z0-9-]{4,61}[a-z0-9]")
@@ -18,11 +21,11 @@ def carregar_bigquery(tabelas):
     # Dataset deve existir e as permissões devem ser concedidas previamente.
     cliente.get_dataset(f"{projeto}.{dataset}")
     for nome, df in tabelas.items():
-        if df.empty:
+        if df.empty and modo == "merge":
             continue
         destino = f"{projeto}.{dataset}.{nome}"
         staging = f"{projeto}.{dataset}._stg_{nome}_{uuid.uuid4().hex}"
-        dados = df.copy()
+        dados = df.replace("", None).copy()
         esquema = []
         for c in dados.columns:
             identificador(c, r"[A-Za-z_][A-Za-z0-9_]*")
@@ -43,6 +46,11 @@ def carregar_bigquery(tabelas):
                 dados[c] = dados[c].astype("string")
                 tipo = "STRING"
             esquema.append(bigquery.SchemaField(c, tipo))
+        if modo == "sandbox":
+            config = bigquery.LoadJobConfig(schema=esquema, write_disposition="WRITE_TRUNCATE")
+            cliente.load_table_from_dataframe(dados, destino, job_config=config).result()
+            logging.info("BigQuery sandbox: %s, %d registros", destino, len(dados))
+            continue
         cliente.create_table(bigquery.Table(destino, schema=esquema), exists_ok=True)
         try:
             config = bigquery.LoadJobConfig(schema=esquema, write_disposition="WRITE_TRUNCATE")
