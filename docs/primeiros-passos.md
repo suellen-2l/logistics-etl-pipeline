@@ -35,6 +35,6 @@ export BQ_DATASET="logistica_demo"
 python -m src.pipeline --bigquery
 ```
 
-A carga cria tabelas de destino se necessário, carrega cada lote válido numa staging temporária e executa MERGE por chave. A staging é removida ao final. A carga local ocorre antes da carga remota; não há transação distribuída entre os destinos. Use apenas dados sintéticos e não publique credenciais.
+Por padrão, --bigquery usa o modo sandbox: envia os snapshots locais consolidados às tabelas de destino com WRITE_TRUNCATE. Use apenas dataset exclusivo de demonstração, pois o conteúdo anterior de cada tabela é substituído. Não utiliza MERGE. Para projetos com faturamento habilitado, use --bigquery --modo-bigquery merge: carrega o lote válido em staging temporária e executa MERGE por chave. A staging é removida ao final. A carga local ocorre antes da carga remota; não há transação distribuída entre os destinos. Use apenas dados sintéticos e não publique credenciais.
 
 A integração remota ainda precisa de validação em um projeto GCP. Pendências: indicadores SQL, CI, reconciliação financeira, controle de versões por evento e evolução de schemas.
