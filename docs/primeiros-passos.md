@@ -1,6 +1,6 @@
-# Primeira versão: relatórios sintéticos e ETL local
+# Relatórios sintéticos e ETL local
 
-## Executar
+## Executar (PowerShell)
 
 ```powershell
 python -m venv .venv
@@ -11,10 +11,14 @@ python -m src.pipeline
 python -m pytest -q
 ```
 
-O gerador cria nove planilhas XLSX em dados/brutos, três tipos de relatório para cada uma das três filiais fictícias. Para testar rapidamente use --quantidade 100.
+Use --quantidade 100 para uma execução rápida. São nove XLSX fictícios, três tipos de relatório por filial.
 
-Os romaneios têm granularidade de item de nota fiscal; o status tem granularidade de nota; as devoluções referenciam o item original. Os identificadores são fictícios e preservados como texto. Os relatórios incluem cabeçalhos na quinta linha, linhas vazias, valores decimais brasileiros e duplicatas exatas.
+## Fluxo
 
-O ETL local detecta cabeçalhos, normaliza nomes, remove duplicatas exatas, rejeita duplicatas conflitantes, valida referências e grava snapshots CSV em dados/tratados.
+Extração detecta cabeçalhos e preserva arquivo e linha de origem. Transformação padroniza colunas, datas ISO e brasileiras, horários e números. Validação remove duplicatas exatas, coloca conflitos e referências inexistentes em quarentena. Carga grava snapshots CSV em dados/tratados e dados/quarentena. Colunas opcionais ausentes são preenchidas com nulo; arquivos sem campos obrigatórios interrompem a execução para evitar perda silenciosa.
 
-Ainda não implementados: carga incremental, BigQuery, normalização completa de datas e colunas opcionais, indicadores SQL e CI.
+Os caminhos podem ser configurados pelas variáveis ETL_ORIGEM, ETL_DESTINO e ETL_QUARENTENA do ambiente. Não há conexão externa nesta etapa.
+
+A quarentena contém motivo_rejeicao, _arquivo_origem e _linha_origem. Duplicatas exatas válidas são descartadas sem quarentena. A ausência de status para uma nota válida ainda não é rejeitada, pois a atualização de status pode chegar depois.
+
+Pendências: carga incremental, BigQuery, indicadores SQL, CI e validações de reconciliação financeira.
