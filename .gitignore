@@ -8,3 +8,4 @@ dados/tratados/
 dados/quarentena/
 credenciais/
 *.log
+dados/teste_incremental/
